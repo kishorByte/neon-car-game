@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Car Drive - Cyber Task</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: #020205;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #bgCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            background: radial-gradient(circle at center, #100020 0%, #000000 100%);
+        }
+
+        #gameWrapper {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 450px;
+            height: 100vh;
+            max-height: 750px;
+        }
+
+        #gameCanvas {
+            width: 100%;
+            height: 100%;
+            border: 3px solid #00ffff;
+            border-radius: 12px;
+            box-shadow: 0 0 40px #00ffff;
+            background: rgba(10, 5, 25, 0.9);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        #uiContainer {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-weight: bold;
+            font-size: 16px;
+            z-index: 10;
+        }
+
+        .ui-box {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+       
+        #mobileControls {
+            position: absolute;
+            bottom: 25px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 40px;
+            z-index: 10;
+        }
+
+        .touch-btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            color: white;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            font-size: 28px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .touch-btn:active {
+            background: rgba(0, 255, 255, 0.5);
+            border-color: #00ffff;
+        }
+
+        
+        #gameOverScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.94);
+            border-radius: 12px;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #gameOverText {
+            font-size: 42px;
+            color: #ff0055;
+            font-weight: bold;
+            text-shadow: 0 0 20px #ff0055;
+            margin-bottom: 10px;
+        }
+
+        .sub-btn {
+            padding: 12px 28px;
+            font-size: 16px;
+            background: #ff0055;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bgCanvas"></canvas>
+
+    <div id="gameWrapper">
+        <canvas id="gameCanvas" width="450" height="750"></canvas>
+
+        <div id="uiContainer">
+            <div class="ui-box" style="color: #00ffff;">DISTANCE: <span id="score">0</span>m</div>
+            <div class="ui-box" style="color: #ffff00;">TASK: <span id="taskStatus">Drive Safe!</span></div>
+        </div>
+
+        <div id="mobileControls">
+            <div class="touch-btn" id="btnLeft">◀</div>
+            <div class="touch-btn" id="btnRight">▶</div>
+        </div>
+
+        <div id="gameOverScreen">
+            <div id="gameOverText">GAME OVER</div>
+            <div style="font-size: 20px; color: #fff; margin-bottom: 10px;">Total Distance: <span id="finalScore" style="color: #00ffff;">0</span>m</div>
+            <button class="sub-btn" onclick="restartGame()">Try Again</button>
+        </div>
+    </div>
+
+    <script>
+        const themeColors = ['#ff0055', '#00ffff', '#ffff00', '#00ff66', '#bf00ff', '#ff3300'];
+        let currentColorIndex = 0, currentColor = themeColors[0];
+
+        setInterval(() => {
+            currentColorIndex = (currentColorIndex + 1) % themeColors.length;
+            currentColor = themeColors[currentColorIndex];
+            const canvasEl = document.getElementById('gameCanvas');
+            if(canvasEl) {
+                canvasEl.style.borderColor = currentColor;
+                canvasEl.style.boxShadow = `0 0 35px ${currentColor}`;
+            }
+        }, 400);
+
+        const bgCanvas = document.getElementById('bgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        bgCanvas.width = window.innerWidth;
+        bgCanvas.height = window.innerHeight;
+
+        let bgParticles = [];
+        for(let i = 0; i < 40; i++) {
+            bgParticles.push({
+                x: Math.random() * bgCanvas.width,
+                y: Math.random() * bgCanvas.height,
+                radius: Math.random() * 2 + 1,
+                speedY: Math.random() * 3 + 2
+            });
+        }
+
+        function animateBackground() {
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+            bgParticles.forEach(p => {
+                p.y += p.speedY;
+                if(p.y > bgCanvas.height) p.y = 0;
+                bgCtx.beginPath();
+                bgCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                bgCtx.fillStyle = currentColor;
+                bgCtx.shadowBlur = 12;
+                bgCtx.shadowColor = currentColor;
+                bgCtx.fill();
+            });
+            requestAnimationFrame(animateBackground);
+        }
+        animateBackground();
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const taskStatus = document.getElementById('taskStatus');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const finalScoreEl = document.getElementById('finalScore');
+
+        const WIDTH = canvas.width;
+        const HEIGHT = canvas.height;
+
+        const lanes = [WIDTH / 2 - 100, WIDTH / 2, WIDTH / 2 + 100];
+        let currentLane = 1;
+
+        let gameActive = true, score = 0, gameSpeed = 6;
+        let obstacles = [];
+        let spawnTimer = 0;
+
+        const car = {
+            y: HEIGHT - 130,
+            width: 46,
+            height: 80
+        };
+
+        window.addEventListener('keydown', e => {
+            if (e.key === 'ArrowLeft' || e.key === 'a') moveLane(-1);
+            if (e.key === 'ArrowRight' || e.key === 'd') moveLane(1);
+        });
+
+        const setupTouch = (id, action) => {
+            document.getElementById(id).addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                action();
+            });
+        };
+        setupTouch('btnLeft', () => moveLane(-1));
+        setupTouch('btnRight', () => moveLane(1));
+
+        function moveLane(direction) {
+            if (!gameActive) return;
+            currentLane += direction;
+            if (currentLane < 0) currentLane = 0;
+            if (currentLane > 2) currentLane = 2;
+        }
+
+        function initGame() {
+            gameActive = true;
+            score = 0;
+            gameSpeed = 6;
+            obstacles = [];
+            currentLane = 1;
+            gameOverScreen.style.display = 'none';
+            scoreEl.innerText = score;
+            taskStatus.innerText = "Task: Keep Driving!";
+            gameLoop();
+        }
+
+        function spawnObstacles() {
+            spawnTimer++;
+            if (spawnTimer > 40) {
+                spawnTimer = 0;
+                let laneIdx = Math.floor(Math.random() * 3);
+                obstacles.push({
+                    lane: laneIdx,
+                    y: -100,
+                    width: 46,
+                    height: 80
+                });
+            }
+        }
+
+       
+        function drawRealisticCar(x, y, isPlayer = true) {
+            ctx.save();
+            let mainColor = isPlayer ? currentColor : '#ff2244';
+            
+            
+            ctx.fillStyle = mainColor;
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = mainColor;
+            ctx.beginPath();
+            ctx.roundRect(x - car.width / 2, y, car.width, car.height, [15, 15, 8, 8]);
+            ctx.fill();
+
+           
+            ctx.fillStyle = isPlayer ? '#111' : '#330000';
+            ctx.beginPath();
+            ctx.roundRect(x - car.width / 2 + 6, y + 24, car.width - 12, 32, [6, 6, 4, 4]);
+            ctx.fill();
+
+           
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.35);';
+            ctx.fillRect(x - car.width / 2 + 8, y + 26, car.width - 16, 10);
+            ctx.fillRect(x - car.width / 2 + 8, y + 44, car.width - 16, 8);
+
+            ctx.fillStyle = '#111';
+            ctx.fillRect(x - car.width / 2 - 5, y + 12, 6, 16);
+            ctx.fillRect(x + car.width / 2 - 1, y + 12, 6, 16);
+            ctx.fillRect(x - car.width / 2 - 5, y + car.height - 24, 6, 16);
+            ctx.fillRect(x + car.width / 2 - 1, y + car.height - 24, 6, 16);
+
+            
+            if (isPlayer) {
+                ctx.fillStyle = '#ffff00';
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = '#ffff00';
+                ctx.fillRect(x - 17, y, 9, 5);
+                ctx.fillRect(x + 8, y, 9, 5);
+            } else {
+                ctx.fillStyle = '#ff0000';
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = '#ff0000';
+                ctx.fillRect(x - 17, y + car.height - 5, 9, 5);
+                ctx.fillRect(x + 8, y + car.height - 5, 9, 5);
+            }
+
+            ctx.restore();
+        }
+
+        function gameLoop() {
+            if (!gameActive) return;
+            ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([20, 20]);
+            [WIDTH / 2 - 50, WIDTH / 2 + 50].forEach(lx => {
+                ctx.beginPath();
+                ctx.moveTo(lx, 0);
+                ctx.lineTo(lx, HEIGHT);
+                ctx.stroke();
+            });
+            ctx.setLineDash([]);
+
+            spawnObstacles();
+
+            let playerX = lanes[currentLane];
+            drawRealisticCar(playerX, car.y, true);
+
+            gameSpeed += 0.002;
+            score += 1;
+            scoreEl.innerText = Math.floor(score / 5);
+
+            if (score > 300) taskStatus.innerText = "Task: Expert Driver!";
+
+            obstacles.forEach((obs, idx) => {
+                obs.y += gameSpeed;
+                let obsX = lanes[obs.lane];
+                drawRealisticCar(obsX, obs.y, false);
+
+                if (
+                    obs.lane === currentLane &&
+                    obs.y + obs.height > car.y &&
+                    obs.y < car.y + car.height
+                ) {
+                    gameActive = false;
+                    finalScoreEl.innerText = Math.floor(score / 5);
+                    gameOverScreen.style.display = 'flex';
+                }
+
+                if (obs.y > HEIGHT) obstacles.splice(idx, 1);
+            });
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function restartGame() {
+            initGame();
+        }
+
+        initGame();
+    </script>
+</body>
+</html>x
